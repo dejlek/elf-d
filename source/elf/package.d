@@ -49,6 +49,14 @@ abstract class ELF {
 	@property ELFHeader header();
 	ELFSection buildSection(ubyte[] section);
 
+	/**
+	 * Builds an ELFSegment from the given raw data.
+	 * Params:
+	 *   segmentData = The raw program header data.
+	 * Returns: An ELFSegment instance.
+	 */
+	ELFSegment buildSegment(ubyte[] segmentData);
+
 	@property auto sections() {
 		struct Sections {
 			private size_t m_currentIndex = 0;
@@ -81,6 +89,43 @@ abstract class ELF {
 			}
 		}
 		return Sections(this);
+	}
+
+	/**
+	 * Returns a range of all segments (program headers) in the ELF file.
+	 */
+	@property auto segments() {
+		struct Segments {
+			private size_t m_currentIndex = 0;
+			ELF m_elf;
+
+			this(ELF elf) { this.m_elf = elf; }
+
+			@property bool empty() { return m_currentIndex >= m_elf.header.numberOfProgramHeaderEntries; }
+			@property size_t length() { return m_elf.header.numberOfProgramHeaderEntries - m_currentIndex; }
+
+			@property ELFSegment front() {
+				elfEnforce(!empty, "out of bounds exception");
+				return this[m_currentIndex];
+			}
+
+			void popFront() {
+				elfEnforce(!empty, "out of bounds exception");
+				this.m_currentIndex++;
+			}
+
+			@property typeof(this) save() {
+				return this;
+			}
+
+			ELFSegment opIndex(size_t index) {
+				elfEnforce(index < m_elf.header.numberOfProgramHeaderEntries, "out of bounds exception");
+				auto segmentStart = m_elf.header.programHeaderOffset + index * m_elf.header.sizeOfProgramHeaderEntry;
+				auto segment = m_elf.m_file[segmentStart .. segmentStart + m_elf.header.sizeOfProgramHeaderEntry];
+				return this.m_elf.buildSegment(cast(ubyte[]) segment);
+			}
+		}
+		return Segments(this);
 	}
 
 	// linear lookup
@@ -121,8 +166,20 @@ final class ELF64 : ELF {
 		elfEnforce(sectionData.length == ELFSection64L.sizeof);
 		ELFSection64L sectionRep = *(cast(ELFSection64L*) sectionData.ptr);
 		ELFSection64 section = new ELFSection64(this, sectionRep);
-		section.m_elf = this;
 		return section;
+	}
+
+	/**
+	 * Builds a 64-bit ELFSegment.
+	 * Params:
+	 *   segmentData = Raw 64-bit program header data.
+	 * Returns: An ELFSegment64 instance.
+	 */
+	override ELFSegment64 buildSegment(ubyte[] segmentData) {
+		elfEnforce(segmentData.length == ELFProgramHeader64L.sizeof);
+		ELFProgramHeader64L segmentRep = *(cast(ELFProgramHeader64L*) segmentData.ptr);
+		ELFSegment64 segment = new ELFSegment64(this, segmentRep);
+		return segment;
 	}
 }
 
@@ -145,6 +202,19 @@ final class ELF32 : ELF {
 		ELFSection32L sectionRep = *(cast(ELFSection32L*) sectionData.ptr);
 		ELFSection32 section = new ELFSection32(this, sectionRep);
 		return section;
+	}
+
+	/**
+	 * Builds a 32-bit ELFSegment.
+	 * Params:
+	 *   segmentData = Raw 32-bit program header data.
+	 * Returns: An ELFSegment32 instance.
+	 */
+	override ELFSegment32 buildSegment(ubyte[] segmentData) {
+		elfEnforce(segmentData.length == ELFProgramHeader32L.sizeof);
+		ELFProgramHeader32L segmentRep = *(cast(ELFProgramHeader32L*) segmentData.ptr);
+		ELFSegment32 segment = new ELFSegment32(this, segmentRep);
+		return segment;
 	}
 }
 
@@ -227,6 +297,93 @@ final class ELFSection64 : ELFSection {
 	mixin(generateVirtualReads!(ELFSection, "m_data"));
 
 	this(ELF64 elf, ELFSection64L data) {
+		this.m_elf = elf;
+		this.m_data = data;
+	}
+
+	override @property ubyte bits() {
+		return 64;
+	}
+}
+
+/**
+ * Represents an ELF segment (program header).
+ */
+abstract class ELFSegment {
+	package ELF m_elf;
+
+	@property:
+	/**
+	 * Returns the type of the segment.
+	 */
+	@ReadFrom("type") SegmentType type();
+	/**
+	 * Returns the flags of the segment.
+	 */
+	@ReadFrom("flags") SegmentFlag flags();
+	/**
+	 * Returns the offset of the segment in the ELF file.
+	 */
+	@ReadFrom("offset") ELF_Off offset();
+	/**
+	 * Returns the virtual address of the segment.
+	 */
+	@ReadFrom("vaddress") ELF_Addr vaddress();
+	/**
+	 * Returns the physical address of the segment.
+	 */
+	@ReadFrom("paddress") ELF_Addr paddress();
+	/**
+	 * Returns the size of the segment in the ELF file.
+	 */
+	@ReadFrom("filesz") ELF_XWord filesz();
+	/**
+	 * Returns the size of the segment in memory.
+	 */
+	@ReadFrom("memsz") ELF_XWord memsz();
+	/**
+	 * Returns the alignment of the segment.
+	 */
+	@ReadFrom("align_") ELF_XWord align_();
+
+	/**
+	 * Returns the number of bits (32 or 64) of the segment.
+	 */
+	ubyte bits();
+
+	/**
+	 * Returns the contents of the segment as a byte array.
+	 */
+	auto contents() {
+		return cast(ubyte[]) m_elf.m_file[offset() .. offset() + filesz()];
+	}
+}
+
+/**
+ * Represents a 32-bit ELF segment.
+ */
+final class ELFSegment32 : ELFSegment {
+	private ELFProgramHeader32L m_data;
+	mixin(generateVirtualReads!(ELFSegment, "m_data"));
+
+	this(ELF32 elf, ELFProgramHeader32L data) {
+		this.m_elf = elf;
+		this.m_data = data;
+	}
+
+	override @property ubyte bits() {
+		return 32;
+	}
+}
+
+/**
+ * Represents a 64-bit ELF segment.
+ */
+final class ELFSegment64 : ELFSegment {
+	private ELFProgramHeader64L m_data;
+	mixin(generateVirtualReads!(ELFSegment, "m_data"));
+
+	this(ELF64 elf, ELFProgramHeader64L data) {
 		this.m_elf = elf;
 		this.m_data = data;
 	}

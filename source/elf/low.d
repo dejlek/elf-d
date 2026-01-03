@@ -116,6 +116,35 @@ enum SectionFlag : ELF64_XWord {
 	maskProcessor = 0xF000_0000,
 }
 
+/**
+ * ELF segment types.
+ */
+enum SegmentType : ELF_Word {
+	null_ = 0, /// Unused entry
+	load = 1, /// Loadable segment
+	dynamic = 2, /// Dynamic linking information
+	interp = 3, /// Interpreter information
+	note = 4, /// Auxiliary information
+	shlib = 5, /// Reserved
+	phdr = 6, /// Segment containing the program header table itself
+	tls = 7, /// Thread-local storage template
+	lowOS = 0x6000_0000, /// Reserved for OS-specific semantics
+	highOS = 0x6FFF_FFFF, /// Reserved for OS-specific semantics
+	lowProcessor = 0x7000_0000, /// Reserved for processor-specific semantics
+	highProcessor = 0x7FFF_FFFF, /// Reserved for processor-specific semantics
+}
+
+/**
+ * ELF segment flags.
+ */
+enum SegmentFlag : ELF_Word {
+	executable = 1, /// Executable
+	write = 2, /// Writable
+	read = 4, /// Readable
+	maskOS = 0x0FF0_0000, /// Unspecified
+	maskProcessor = 0xF000_0000, /// Unspecified
+}
+
 enum TargetISA : ELF_Word {
 	sparc = 0x02,
 	x86 = 0x03,

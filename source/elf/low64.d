@@ -50,6 +50,21 @@ align(1):
 	ELF64_XWord entsize;
 }
 
+/**
+ * Low-level representation of a 64-bit ELF program header.
+ */
+align(1) struct ELFProgramHeader64L {
+align(1):
+	ELF64_Word type; /// Segment type
+	ELF64_Word flags; /// Segment flags
+	ELF64_Off offset; /// Segment file offset
+	ELF64_Addr vaddress; /// Segment virtual address
+	ELF64_Addr paddress; /// Segment physical address
+	ELF64_XWord filesz; /// Segment size in file
+	ELF64_XWord memsz; /// Segment size in memory
+	ELF64_XWord align_; /// Segment alignment
+}
+
 align(1) struct ELFSymbol64L {
 align(1):
 	ELF64_Word name;

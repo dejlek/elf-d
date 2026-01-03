@@ -48,6 +48,21 @@ align(1):
 	ELF32_Word entsize;
 }
 
+/**
+ * Low-level representation of a 32-bit ELF program header.
+ */
+align(1) struct ELFProgramHeader32L {
+align(1):
+	ELF32_Word type; /// Segment type
+	ELF32_Off offset; /// Segment file offset
+	ELF32_Addr vaddress; /// Segment virtual address
+	ELF32_Addr paddress; /// Segment physical address
+	ELF32_Word filesz; /// Segment size in file
+	ELF32_Word memsz; /// Segment size in memory
+	ELF32_Word flags; /// Segment flags
+	ELF32_Word align_; /// Segment alignment
+}
+
 align(1) struct ELFSymbol32L {
 align(1):
 	ELF32_Word name;
